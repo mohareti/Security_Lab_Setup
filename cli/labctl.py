@@ -263,6 +263,139 @@ def cmd_build_base(args):
     print(f"  cd {ROOT}/scripts/image-builder && packer init . && packer build win2022.pkr.hcl")
     print("Eval ISOs only, from Microsoft Evaluation Center. Verify checksums.")
 
+# ---------------------------------------------------------------- preflight/setup/gcp
+PREREQS = {
+    "docker":  ["git", "python3", "docker"],
+    "vm":      ["git", "python3", "ansible", "packer"],
+    "gcp":     ["git", "python3", "gcloud", "tofu"],
+    "ai":      ["git", "python3", "docker"],
+    "proxmox": ["git", "python3", "ansible", "packer"],
+}
+INSTALL = {  # (linux-apt, macos-brew, windows-winget) ; None = manual/official link
+    "git":     (["sudo","apt-get","install","-y","git"], ["brew","install","git"], ["winget","install","Git.Git"]),
+    "python3": (["sudo","apt-get","install","-y","python3","python3-pip"], ["brew","install","python@3.12"], ["winget","install","Python.Python.3.12"]),
+    "ansible": (["pipx","install","ansible"], ["brew","install","ansible"], None),
+    "packer":  (None, ["brew","install","hashicorp/tap/packer"], ["winget","install","Hashicorp.Packer"]),
+    "tofu":    (None, ["brew","install","opentofu"], ["winget","install","OpenTofu.Tofu"]),
+    "gcloud":  (None, ["brew","install","--cask","google-cloud-sdk"], ["winget","install","Google.CloudSDK"]),
+    "docker":  (None, None, None),  # Docker Desktop/Engine: official installer only
+}
+MANUAL = {"docker": "https://docs.docker.com/get-docker/",
+          "packer": "https://developer.hashicorp.com/packer/install",
+          "tofu": "https://opentofu.org/docs/intro/install/",
+          "gcloud": "https://cloud.google.com/sdk/docs/install",
+          "ansible": "Windows: use WSL2 Ubuntu, then pipx install ansible"}
+
+def _ram_gb():
+    try: return round(os.sysconf("SC_PAGE_SIZE")*os.sysconf("SC_PHYS_PAGES")/1e9,1)
+    except Exception: return None
+
+def _disk_free_gb():
+    try: return round(shutil.disk_usage(ROOT).free/1e9,1)
+    except Exception: return None
+
+def cmd_preflight(args):
+    targets = list(PREREQS) if args.for_ == "all" else [args.for_]
+    tools = sorted({t for k in targets for t in PREREQS[k]})
+    # terraform is an acceptable tofu substitute
+    print(f"OS {platform.system()} {platform.machine()}  RAM {_ram_gb()}GB  disk free {_disk_free_gb()}GB")
+    missing = []
+    for t in tools:
+        found = shutil.which(t) or (t == "tofu" and shutil.which("terraform"))
+        print(f"  {'OK     ' if found else 'MISSING'} {t}")
+        if not found: missing.append(t)
+    if "docker" in tools and shutil.which("docker"):
+        r = subprocess.run(["docker","compose","version"], capture_output=True, text=True)
+        print(f"  {'OK     ' if r.returncode==0 else 'MISSING'} docker compose v2")
+        if r.returncode: missing.append("docker-compose")
+    need_ram = {"docker":8,"vm":16,"gcp":4,"ai":8,"proxmox":32}
+    for k in targets:
+        ram = _ram_gb()
+        if ram and ram < need_ram[k]:
+            print(f"  WARN {k}: {ram}GB RAM < recommended {need_ram[k]}GB — use a lower tier or GCP")
+    if not missing:
+        print("All prerequisites met."); return
+    print("\nInstall missing:")
+    idx = {"Linux":0,"Darwin":1,"Windows":2}.get(platform.system(),0)
+    for t in missing:
+        cmd = INSTALL.get(t,(None,None,None))[idx]
+        if cmd:
+            print("  ", " ".join(cmd))
+            if args.install and args.yes:
+                run(cmd)
+            elif args.install:
+                print("   (preview only — re-run with --install --yes to execute)")
+        else:
+            print(f"   {t}: manual install -> {MANUAL.get(t,'see docs/PREREQUISITES.md')}")
+
+def cmd_setup(args):
+    """Picker: recommend setup+blueprint from RAM/goal/budget (flags or prompts)."""
+    ram = args.ram or _ram_gb() or 16
+    goal = args.goal
+    if not goal and sys.stdin.isatty():
+        goal = input("Goal [foundations|web-soc|ad|purple|cloud|ai]: ").strip() or "foundations"
+    goal = goal or "foundations"
+    if goal == "ai":
+        rec = ("04-ai-range", "ai-redteam", "AI range first, then complete/advanced")
+    elif goal == "cloud" or (ram < 16 and args.cloud_budget):
+        rec = ("03-gcp-cloud", "ad-light", "GCP Spot, pause when idle; labctl gcp-init first")
+    elif goal in ("ad","purple") and ram >= 32:
+        rec = ("02-local-vm + 01-local-docker (or 05-proxmox-ludus)", "purple-full", "full purple team")
+    elif goal in ("ad","purple"):
+        rec = ("01-local-docker + 02-local-vm", "ad-light", "dc01/ws01 VMs + Docker SOC")
+    elif goal == "web-soc" or ram >= 16:
+        rec = ("01-local-docker", "starter", "basic/basic, then upgrade medium/medium")
+    else:
+        rec = ("01-local-docker", "starter", "basic/none first (low RAM), add Wazuh when ready")
+    print(f"RAM {ram}GB  goal {goal}  cloud_budget={args.cloud_budget}")
+    print(f"Recommended setup : installations/{rec[0]}")
+    print(f"Blueprint         : labctl blueprint {rec[1]}")
+    print(f"Progression       : {rec[2]}  (docs/PROGRESSION.md)")
+    print(f"Check prereqs     : labctl preflight --for {'gcp' if 'gcp' in rec[0] else 'docker'} --install")
+
+GCP_VARS = [
+    ("GCP_PROJECT_ID", "GCP project ID (dedicated lab project)", None),
+    ("GCP_REGION", "Region", "us-central1"),
+    ("GCP_ZONE", "Zone", "us-central1-a"),
+    ("TF_STATE_BUCKET", "Terraform state bucket (gs:// name, blank=local state)", ""),
+    ("ADMIN_CIDR", "Your public IP as /32 for IAP/admin (blank=detect later)", ""),
+    ("LAB_BUDGET_USD", "Monthly budget alert USD", "50"),
+    ("USE_SPOT", "Use Spot VMs where eligible? true/false", "true"),
+    ("ENABLE_GPU", "Enable GPU for AI tier? true/false", "false"),
+]
+
+def cmd_gcp_init(args):
+    vals = {}
+    for name, prompt, default in GCP_VARS:
+        v = getattr(args, name.lower(), None) or os.environ.get(name)
+        if v is None and sys.stdin.isatty() and not args.non_interactive:
+            v = input(f"{prompt} [{default or ''}]: ").strip() or default
+        vals[name] = v if v is not None else (default or "")
+    if not vals["GCP_PROJECT_ID"]:
+        sys.exit("GCP_PROJECT_ID is required (flag --gcp-project-id, env, or interactive prompt). "
+                 "Create a dedicated project + billing + budget alert first: docs/PROGRESSION.md")
+    env_file = ROOT/"installations"/"03-gcp-cloud"/".env.gcp"
+    env_file.write_text("# Generated by labctl gcp-init — gitignored, never commit\n" +
+                        "\n".join(f"{k}={v}" for k,v in vals.items()) + "\n")
+    tfvars = TF_DIR/"terraform.tfvars"
+    tfvars.write_text(
+        f'project_id = "{vals["GCP_PROJECT_ID"]}"\nregion = "{vals["GCP_REGION"]}"\n'
+        f'zone = "{vals["GCP_ZONE"]}"\nuse_spot = {vals["USE_SPOT"]}\n'
+        f'enable_gpu = {vals["ENABLE_GPU"]}\nattack_tier = "{args.attack_tier}"\n'
+        f'detect_tier = "{args.detect_tier}"\n')
+    print(f"Wrote {env_file}\nWrote {tfvars}")
+    if shutil.which("gcloud"):
+        run(["gcloud","config","set","project",vals["GCP_PROJECT_ID"]])
+        r = subprocess.run(["gcloud","auth","list","--filter=status:ACTIVE","--format=value(account)"],
+                           capture_output=True, text=True)
+        print("gcloud account:", r.stdout.strip() or "NONE — run: gcloud auth login")
+        print("Enable APIs: gcloud services enable compute.googleapis.com iap.googleapis.com cloudresourcemanager.googleapis.com")
+    else:
+        print("gcloud missing: labctl preflight --for gcp --install")
+    print("Next: labctl preflight --for gcp && labctl up --env gcp "
+          f"--attack-tier {args.attack_tier} --detect-tier {args.detect_tier} --spot")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="labctl", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -283,6 +416,16 @@ def main(argv=None):
     s = sub.add_parser("simulate"); s.add_argument("--scenario"); s.add_argument("--list", action="store_true")
     s.add_argument("--execute", action="store_true", help="actually run (default: dry-run)")
     r = sub.add_parser("reset"); r.add_argument("--node", default="all")
+    pf = sub.add_parser("preflight"); pf.add_argument("--for", dest="for_", default="all",
+        choices=["docker","vm","gcp","ai","proxmox","all"])
+    pf.add_argument("--install", action="store_true"); pf.add_argument("--yes", action="store_true")
+    su = sub.add_parser("setup"); su.add_argument("--ram", type=float)
+    su.add_argument("--goal", choices=["foundations","web-soc","ad","purple","cloud","ai"])
+    su.add_argument("--cloud-budget", action="store_true")
+    gi = sub.add_parser("gcp-init")
+    for name,_,_d in GCP_VARS: gi.add_argument("--"+name.lower().replace("_","-"))
+    gi.add_argument("--attack-tier", default="high"); gi.add_argument("--detect-tier", default="medium")
+    gi.add_argument("--non-interactive", action="store_true")
     for name in ["pause", "resume", "destroy"]:
         q = sub.add_parser(name); q.add_argument("--yes", action="store_true")
     args = p.parse_args(argv)
@@ -291,7 +434,8 @@ def main(argv=None):
     {"tiers": cmd_tiers, "init": cmd_init, "up": cmd_up, "upgrade": cmd_upgrade,
      "doctor": cmd_doctor, "simulate": cmd_simulate, "reset": cmd_reset,
      "build-base": cmd_build_base, "blueprint": cmd_blueprint,
-     "testing": cmd_testing}.get(args.cmd, cmd_lifecycle)(args)
+     "testing": cmd_testing, "preflight": cmd_preflight, "setup": cmd_setup,
+     "gcp-init": cmd_gcp_init}.get(args.cmd, cmd_lifecycle)(args)
 
 if __name__ == "__main__":
     main()

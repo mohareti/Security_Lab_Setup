@@ -11,3 +11,6 @@ terraform.tfvars
 __pycache__/
 .venv/
 *.log
+
+.env.gcp
+installations/03-gcp-cloud/.env.gcp

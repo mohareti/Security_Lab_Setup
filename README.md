@@ -31,6 +31,9 @@ nodes you already have.
 git clone https://github.com/mohareti/Security_Lab_Setup.git
 cd Security_Lab_Setup
 pip install -e .
+labctl setup                      # picker: which setup for your RAM/goal?
+labctl preflight --for docker --install   # check/install prerequisites
+labctl gcp-init                   # GCP: asks project/region/budget env vars
 labctl init                       # secrets -> config/lab-secrets.env (gitignored)
 labctl tiers                      # RAM + GCP cost for every tier combo
 labctl up --env local --attack-tier basic --detect-tier basic
@@ -90,7 +93,7 @@ tests/                     tiers.yaml contract tests
 
 ## Docs
 
-[References review](docs/REFERENCES.md) · [Learning path 2027](docs/LEARNING-PATH-2027.md) · [Hardware 2027](docs/HARDWARE-2027.md) · [Architecture](docs/ARCHITECTURE.md) · [Security & isolation](docs/SECURITY.md) ·
+[Progression](docs/PROGRESSION.md) · [Prerequisites](docs/PREREQUISITES.md) · [References review](docs/REFERENCES.md) · [Learning path 2027](docs/LEARNING-PATH-2027.md) · [Hardware 2027](docs/HARDWARE-2027.md) · [Architecture](docs/ARCHITECTURE.md) · [Security & isolation](docs/SECURITY.md) ·
 [Costs](docs/COSTS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 Windows images are **Microsoft Evaluation** builds only (180-day eval) —
