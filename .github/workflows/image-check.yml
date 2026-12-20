@@ -1,0 +1,12 @@
+name: Image pull check (manual)
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pull every compose image (verifies tags exist)
+        run: |
+          docker compose -f installations/01-local-docker/docker-compose.yml \
+            --profile attack-complete --profile detect-advanced pull --ignore-buildable

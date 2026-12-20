@@ -1,0 +1,105 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml fastapi uvicorn httpx pytest
+      - run: python -m pytest tests/ -q
+      - name: labctl smoke
+        run: |
+          python3 cli/labctl.py tiers
+          python3 cli/labctl.py setup --ram 32 --goal purple
+          python3 cli/labctl.py cost --attack-tier complete --detect-tier advanced
+          python3 cli/labctl.py simulate --list
+          python3 cli/labctl.py simulate --scenario kerberoasting --dry-run
+          python3 cli/labctl.py preflight --for all || true
+      - name: Web UI + AI range boot test
+        run: |
+          python3 - <<'PY'
+          from fastapi.testclient import TestClient
+          from webui.app import app
+          c = TestClient(app)
+          for p in ["/", "/api/tiers", "/api/estimate", "/api/preflight", "/api/topology"]:
+              assert c.get(p).status_code == 200, p
+          import importlib.util
+          spec = importlib.util.spec_from_file_location("ai", "installations/04-ai-range/app/main.py")
+          m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+          a = TestClient(m.app)
+          assert a.get("/health").status_code == 200
+          assert a.post("/rag/query", json={"query": "x"}).status_code == 200
+          print("boot ok")
+          PY
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose config (all profiles)
+        run: |
+          docker compose -f installations/01-local-docker/docker-compose.yml \
+            --profile attack-complete --profile detect-advanced config -q
+          docker compose -f extensions/vuln-scanning/docker-compose.yml config -q
+          docker compose -f network/wireguard/docker-compose.yml config -q
+      - name: loopback-only published ports
+        run: |
+          docker compose -f installations/01-local-docker/docker-compose.yml \
+            --profile attack-complete --profile detect-advanced config \
+            | grep -E 'host_ip:' | grep -v '127.0.0.1' && exit 1 || echo "loopback ok"
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+      - working-directory: installations/03-gcp-cloud/terraform
+        run: |
+          tofu fmt -check -diff || echo "::warning::tofu fmt drift (non-blocking)"
+          tofu init -backend=false
+          tofu validate
+
+  ansible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ansible
+      - run: |
+          for p in ansible/playbooks/*.yml; do
+            echo "== $p"; ansible-playbook --syntax-check -i ansible/inventory/lab.yml "$p"
+          done
+
+  packer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-packer@v3
+      - working-directory: scripts/image-builder
+        run: |
+          for f in win10.pkr.hcl win2022.pkr.hcl; do
+            packer init "$f"
+            packer validate -var iso_url=/tmp/x.iso \
+              -var iso_checksum=sha256:0000000000000000000000000000000000000000000000000000000000000000 \
+              -var admin_password=ci-dummy "$f"
+          done
+
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          find . -name '*.sh' -not -path './.git/*' -print0 | xargs -0 -n1 bash -n
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          find . -name '*.sh' -not -path './.git/*' -print0 | xargs -0 shellcheck -S error
