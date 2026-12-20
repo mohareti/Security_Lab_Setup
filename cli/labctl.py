@@ -396,6 +396,17 @@ def cmd_gcp_init(args):
           f"--attack-tier {args.attack_tier} --detect-tier {args.detect_tier} --spot")
 
 
+
+def cmd_cost(args):
+    cfg = load_tiers()
+    for label, spot in [("on-demand", False), ("spot", True)]:
+        e = estimate(cfg, args.attack_tier, args.detect_tier, spot)
+        print(f"{args.attack_tier}/{args.detect_tier} {label}: ${e['gcp_usd_hr']}/hr  "
+              f"4h=${e['gcp_usd_4h']}  8h=${round(e['gcp_usd_hr']*8,2)}  "
+              f"24x7/mo=${e['gcp_usd_month_24x7']}  nodes={e['count']} RAM~{e['local_ram_gb']}GB")
+    print("Levers: pause between sessions > Spot > right-size tier > local-first. docs/COST-REDUCTION.md")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="labctl", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -426,6 +437,8 @@ def main(argv=None):
     for name,_,_d in GCP_VARS: gi.add_argument("--"+name.lower().replace("_","-"))
     gi.add_argument("--attack-tier", default="high"); gi.add_argument("--detect-tier", default="medium")
     gi.add_argument("--non-interactive", action="store_true")
+    co = sub.add_parser("cost"); co.add_argument("--attack-tier", default="high")
+    co.add_argument("--detect-tier", default="medium")
     for name in ["pause", "resume", "destroy"]:
         q = sub.add_parser(name); q.add_argument("--yes", action="store_true")
     args = p.parse_args(argv)
@@ -435,7 +448,7 @@ def main(argv=None):
      "doctor": cmd_doctor, "simulate": cmd_simulate, "reset": cmd_reset,
      "build-base": cmd_build_base, "blueprint": cmd_blueprint,
      "testing": cmd_testing, "preflight": cmd_preflight, "setup": cmd_setup,
-     "gcp-init": cmd_gcp_init}.get(args.cmd, cmd_lifecycle)(args)
+     "gcp-init": cmd_gcp_init, "cost": cmd_cost}.get(args.cmd, cmd_lifecycle)(args)
 
 if __name__ == "__main__":
     main()

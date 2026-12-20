@@ -93,7 +93,7 @@ tests/                     tiers.yaml contract tests
 
 ## Docs
 
-[Progression](docs/PROGRESSION.md) · [Prerequisites](docs/PREREQUISITES.md) · [References review](docs/REFERENCES.md) · [Learning path 2027](docs/LEARNING-PATH-2027.md) · [Hardware 2027](docs/HARDWARE-2027.md) · [Architecture](docs/ARCHITECTURE.md) · [Security & isolation](docs/SECURITY.md) ·
+[Firewall](docs/FIREWALL.md) · [Cost reduction](docs/COST-REDUCTION.md) · [Progression](docs/PROGRESSION.md) · [Prerequisites](docs/PREREQUISITES.md) · [References review](docs/REFERENCES.md) · [Learning path 2027](docs/LEARNING-PATH-2027.md) · [Hardware 2027](docs/HARDWARE-2027.md) · [Architecture](docs/ARCHITECTURE.md) · [Security & isolation](docs/SECURITY.md) ·
 [Costs](docs/COSTS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 Windows images are **Microsoft Evaluation** builds only (180-day eval) —
