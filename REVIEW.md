@@ -29,3 +29,14 @@ GOAD (providers, extensions, jumpbox provisioning, lab variants),
 Ludus (templates, range YAML, blueprints, testing mode), DetectionLab
 (Packer+Vagrant+Guacamole+central logging), Splunk Attack Range
 (purple-team telemetry-first scenarios).
+
+## Re-review 2026-12-20 (boot test)
+- Web UI booted via FastAPI TestClient: /, /api/tiers, /api/estimate,
+  /api/preflight, /api/topology, /api/credentials all 200.
+- AI range booted: /health, /mcp/tools, /chat, /rag/query, /agents/run all 200.
+- pytest tests/ 6 passed. All labctl subcommands exercised.
+- Bug found+fixed: `labctl simulate --dry-run` was rejected (docs used it).
+- Broken markdown links: 0. Secret scan: clean.
+- Still untested (no binaries in build VM): docker compose config/boot,
+  tofu validate, packer validate, ansible syntax-check, Windows roles.
+  Run scripts/validate.sh on a host with those tools before first deploy.

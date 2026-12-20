@@ -14,3 +14,4 @@ __pycache__/
 
 .env.gcp
 installations/03-gcp-cloud/.env.gcp
+.pytest_cache/

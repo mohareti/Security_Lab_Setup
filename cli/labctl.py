@@ -426,6 +426,7 @@ def main(argv=None):
     t = sub.add_parser("testing"); t.add_argument("action", choices=["start", "stop"])
     s = sub.add_parser("simulate"); s.add_argument("--scenario"); s.add_argument("--list", action="store_true")
     s.add_argument("--execute", action="store_true", help="actually run (default: dry-run)")
+    s.add_argument("--dry-run", action="store_true", help="explicit dry-run (default)")
     r = sub.add_parser("reset"); r.add_argument("--node", default="all")
     pf = sub.add_parser("preflight"); pf.add_argument("--for", dest="for_", default="all",
         choices=["docker","vm","gcp","ai","proxmox","all"])
