@@ -76,7 +76,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install ansible
-      - run: |
+      - env: { ANSIBLE_ROLES_PATH: ansible/roles }
+        run: |
           for p in ansible/playbooks/*.yml; do
             echo "== $p"; ansible-playbook --syntax-check -i ansible/inventory/lab.yml "$p"
           done
@@ -88,6 +89,7 @@ jobs:
       - uses: hashicorp/setup-packer@v3
       - working-directory: scripts/image-builder
         run: |
+          touch Autounattend.xml  # rendered from .tpl at build time; dummy for validate
           for f in win10.pkr.hcl win2022.pkr.hcl; do
             packer init "$f"
             packer validate -var iso_url=/tmp/x.iso \
