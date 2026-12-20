@@ -1,0 +1,8 @@
+---
+- name: Detect medium - Sysmon windows
+  hosts: windows:ad
+  roles: [sysmon]
+- name: Detect medium - auditd linux
+  hosts: linux_targets:ai
+  become: true
+  roles: [auditd]

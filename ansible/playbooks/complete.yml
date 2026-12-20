@@ -1,0 +1,8 @@
+---
+- name: Complete - srv01 IIS/MSSQL + domain join
+  hosts: srv01
+  roles: [windows-common, domain-join, srv01-iis-mssql]
+- name: Complete - ai-range base
+  hosts: ai-range
+  become: true
+  roles: [common-linux]

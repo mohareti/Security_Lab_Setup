@@ -1,0 +1,4 @@
+---
+velociraptor_url_linux: https://github.com/Velocidex/velociraptor/releases/latest/download/velociraptor-linux-amd64
+velociraptor_url_windows: https://github.com/Velocidex/velociraptor/releases/latest/download/velociraptor-windows-amd64.exe
+velociraptor_server: 10.10.50.10

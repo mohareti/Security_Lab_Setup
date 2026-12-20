@@ -1,0 +1,81 @@
+---
+# LAB-VULN toggles: ad_vuln_kerberoast / asrep / unconstrained_delegation (default true in lab inventory only)
+- name: Install AD DS + DNS
+  ansible.windows.win_feature:
+    name: [AD-Domain-Services, DNS, RSAT-AD-PowerShell]
+    state: present
+    include_management_tools: true
+  register: ad_feature
+- name: Promote to DC corp.local (idempotent - skip if already DC)
+  ansible.windows.win_shell: |
+    $isDC = (Get-CimInstance Win32_ComputerSystem).DomainRole -ge 4
+    if (-not $isDC) {
+      Import-Module ADDSDeployment
+      $dsrm = ConvertTo-SecureString "{{ lab_dsrm_password }}" -AsPlainText -Force
+      Install-ADDSForest -DomainName "{{ lab_domain }}" -DomainNetbiosName "{{ lab_domain_netbios }}" -SafeModeAdministratorPassword $dsrm -InstallDns -Force -NoRebootOnCompletion:$false
+      Write-Output changed
+    }
+  register: promote
+  changed_when: "'changed' in promote.stdout"
+  when: not ansible_check_mode
+- name: Wait for AD Web Services
+  ansible.windows.win_shell: "Get-Service ADWS | Select-Object -ExpandProperty Status"
+  register: adws
+  until: "'Running' in adws.stdout"
+  retries: 30
+  delay: 10
+  changed_when: false
+- name: Create OUs
+  ansible.windows.win_shell: |
+    Import-Module ActiveDirectory
+    foreach ($ou in @('Workstations','Servers','ServiceAccounts')) {
+      if (-not (Get-ADOrganizationalUnit -Filter "Name -eq '$ou'" -ErrorAction SilentlyContinue)) {
+        New-ADOrganizationalUnit -Name $ou -Path "DC=corp,DC=local"; Write-Output "changed $ou"
+      }
+    }
+  register: ous
+  changed_when: "'changed' in ous.stdout"
+- name: Create lab users (weak passwords intentional)
+  ansible.windows.win_shell: |
+    Import-Module ActiveDirectory
+    $users = @(
+      @{Name='jdoe'; Pass='{{ lab_user_password }}'},
+      @{Name='asrep.user'; Pass='{{ lab_user_password }}'},
+      @{Name='svc-sql'; Pass='{{ lab_svc_sql_password }}'},
+      @{Name='svc-web'; Pass='{{ lab_user_password }}'}
+    )
+    foreach ($u in $users) {
+      if (-not (Get-ADUser -Filter "SamAccountName -eq '$($u.Name)'" -ErrorAction SilentlyContinue)) {
+        New-ADUser -Name $u.Name -SamAccountName $u.Name -AccountPassword (ConvertTo-SecureString $u.Pass -AsPlainText -Force) -Enabled $true -PasswordNeverExpires $true
+        Write-Output "changed $($u.Name)"
+      }
+    }
+  register: users
+  changed_when: "'changed' in users.stdout"
+  no_log: true
+- name: Kerberoastable SPN on svc-sql (LAB-VULN)
+  ansible.windows.win_shell: |
+    Import-Module ActiveDirectory
+    $u = Get-ADUser svc-sql -Properties ServicePrincipalName
+    if ($u.ServicePrincipalName -notcontains 'MSSQLSvc/srv01.corp.local:1433') {
+      Set-ADUser svc-sql -ServicePrincipalNames @{Add='MSSQLSvc/srv01.corp.local:1433'}; Write-Output changed
+    }
+  register: spn
+  changed_when: "'changed' in spn.stdout"
+  when: ad_vuln_kerberoast | bool
+- name: AS-REP roastable - disable Kerberos preauth (LAB-VULN)
+  ansible.windows.win_shell: |
+    Import-Module ActiveDirectory
+    $u = Get-ADUser asrep.user -Properties DoesNotRequirePreAuth
+    if (-not $u.DoesNotRequirePreAuth) { Set-ADAccountControl asrep.user -DoesNotRequirePreAuth $true; Write-Output changed }
+  register: asrep
+  changed_when: "'changed' in asrep.stdout"
+  when: ad_vuln_asrep | bool
+- name: Unconstrained delegation on ws01 computer (LAB-VULN, after join)
+  ansible.windows.win_shell: |
+    Import-Module ActiveDirectory
+    $c = Get-ADComputer ws01 -ErrorAction SilentlyContinue
+    if ($c -and -not $c.TrustedForDelegation) { Set-ADComputer ws01 -TrustedForDelegation $true; Write-Output changed }
+  register: deleg
+  changed_when: "'changed' in deleg.stdout"
+  when: ad_vuln_unconstrained_delegation | bool

@@ -1,0 +1,8 @@
+---
+- name: Medium - vuln ubuntu
+  hosts: ubuntu-vuln
+  become: true
+  roles: [common-linux, vuln-ubuntu]
+- name: Medium - ws01 windows
+  hosts: ws01
+  roles: [windows-common]

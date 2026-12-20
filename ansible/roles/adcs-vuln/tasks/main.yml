@@ -1,0 +1,39 @@
+---
+# LAB-VULN ESC1 (enrollee supplies subject + client auth) & ESC8 (NTLM relay to HTTP enrollment)
+- name: Install ADCS + Web Enrollment (ESC8 surface)
+  ansible.windows.win_feature:
+    name: [AD-Certificate, ADCS-Cert-Authority, ADCS-Web-Enrollment]
+    state: present
+    include_management_tools: true
+- name: Configure Enterprise CA (idempotent check)
+  ansible.windows.win_shell: |
+    if (-not (Get-Service CertSvc -ErrorAction SilentlyContinue)) {
+      Install-AdcsCertificationAuthority -CAType EnterpriseRootCA -CACommonName 'corp-CA' -Force
+      Write-Output changed
+    }
+    if (-not (Get-WebApplication -Name 'CertSrv' -ErrorAction SilentlyContinue)) {
+      Install-AdcsWebEnrollment -Force; Write-Output changed-web
+    }
+  register: ca
+  changed_when: "'changed' in ca.stdout"
+  when: not ansible_check_mode
+- name: ESC1 vulnerable template (duplicate User, enrollee-supplied subject)
+  ansible.windows.win_shell: |
+    # Uses PSPKI if present; otherwise documents manual step. Idempotent by template name check.
+    if (Get-Module -ListAvailable PSPKI) {
+      Import-Module PSPKI
+      if (-not (Get-CertificateTemplate -Name 'LabESC1' -ErrorAction SilentlyContinue)) {
+        Get-CertificateTemplate -Name 'User' | Copy-CertificateTemplate -Name 'LabESC1' -DisplayName 'Lab ESC1 Vuln'
+        Write-Output changed
+      }
+    } else { Write-Output 'PSPKI missing - install PSPKI then re-run; template LabESC1 not created' }
+  register: esc1
+  changed_when: "'changed' in esc1.stdout"
+  when: adcs_vuln_esc1 | bool
+- name: ESC8 note - HTTP web enrollment without EPA (LAB-VULN)
+  ansible.windows.win_shell: |
+    Import-Module WebAdministration -ErrorAction SilentlyContinue
+    # Ensure CertSrv reachable over HTTP for relay lab; do NOT do this outside isolated lab.
+    Write-Output 'ESC8: verify http://dc01/certsrv/ reachable from kali; disable EPA only in lab'
+  changed_when: false
+  when: adcs_vuln_esc8 | bool

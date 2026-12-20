@@ -1,0 +1,32 @@
+---
+- name: Download Sysmon (Microsoft Sysinternals)
+  ansible.windows.win_get_url:
+    url: "{{ sysmon_url }}"
+    dest: 'C:\Windows\Temp\Sysmon.zip'
+- name: Unzip Sysmon
+  community.windows.win_unzip:
+    src: 'C:\Windows\Temp\Sysmon.zip'
+    dest: 'C:\Windows\Temp\Sysmon'
+    creates: 'C:\Windows\Temp\Sysmon\Sysmon64.exe'
+- name: Fetch Olaf Hartong sysmon-modular config
+  ansible.windows.win_get_url:
+    url: "{{ sysmon_config_url }}"
+    dest: 'C:\Windows\Temp\sysmonconfig.xml'
+- name: Install/update Sysmon
+  ansible.windows.win_shell: |
+    $svc = Get-Service Sysmon64 -ErrorAction SilentlyContinue
+    if (-not $svc) { & C:\Windows\Temp\Sysmon\Sysmon64.exe -accepteula -i C:\Windows\Temp\sysmonconfig.xml; Write-Output changed }
+    else { & C:\Windows\Temp\Sysmon\Sysmon64.exe -c C:\Windows\Temp\sysmonconfig.xml }
+  register: sysmon_install
+  changed_when: "'changed' in sysmon_install.stdout"
+- name: Advanced auditing - process creation cmdline + PowerShell logging
+  ansible.windows.win_shell: |
+    auditpol /set /subcategory:"Process Creation" /success:enable /failure:enable | Out-Null
+    Write-Output done
+  changed_when: false
+- name: Process creation cmdline reg
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit'
+    name: ProcessCreationIncludeCmdLine_Enabled
+    data: 1
+    type: dword

@@ -1,0 +1,9 @@
+# Rendered unattend file contains the real admin password -- never commit.
+Autounattend.xml
+# Build outputs / ISOs / golden images live outside git.
+output-*/
+*.iso
+*.qcow2
+*.vhdx
+*.vmdk
+packer_cache/

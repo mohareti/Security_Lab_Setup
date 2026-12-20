@@ -1,0 +1,252 @@
+# =============================================================================
+# tiers.yaml — SINGLE SOURCE OF TRUTH for the cyber range.
+# Consumed by: cli/labctl.py, webui/app.py, installations/01-local-docker
+# (Compose profiles), installations/03-gcp-cloud (terraform.tfvars generated
+# by `labctl up --env gcp`), ansible/inventory (generated), purple-team.
+# Add a node HERE first; never hard-code node lists elsewhere.
+# =============================================================================
+version: 1
+lab:
+  name: security-lab
+  domain: corp.local
+  network: 10.10.0.0/16
+  gateway: 10.10.0.1
+  warning: "Intentionally vulnerable. Isolated lab network only. Never expose to the internet or a production network."
+
+subnets:
+  attacker:       { cidr: 10.10.10.0/24, gcp_name: attacker }
+  linux-targets:  { cidr: 10.10.20.0/24, gcp_name: linux-targets }
+  ad-windows:     { cidr: 10.10.30.0/24, gcp_name: ad-windows }
+  ai-targets:     { cidr: 10.10.40.0/24, gcp_name: ai-targets }
+  soc-monitoring: { cidr: 10.10.50.0/24, gcp_name: soc-monitoring }
+
+# rank = additive order. Selecting a tier includes every node with rank <= tier rank.
+attack_tiers:
+  basic:    { rank: 1, local_ram_gb: [4, 6],   summary: "Kali + vulnerable Linux/web + Guacamole browser access" }
+  medium:   { rank: 2, local_ram_gb: [10, 12], summary: "+ vulnerable Ubuntu + Windows workstation" }
+  high:     { rank: 3, local_ram_gb: [16, 24], summary: "+ AD domain controller (ADCS/Kerberoast/AS-REP) + Caldera/Sliver" }
+  complete: { rank: 4, local_ram_gb: [24, 32], summary: "+ IIS/MSSQL member server + AI/LLM red-team range" }
+
+detect_tiers:
+  none:     { rank: 0, local_ram_gb: [0, 0],  summary: "No defensive stack" }
+  basic:    { rank: 1, local_ram_gb: [4, 6],  summary: "Wazuh SIEM + agents + Suricata IDS" }
+  medium:   { rank: 2, local_ram_gb: [6, 8],  summary: "+ Sysmon/auditd deep telemetry + Cowrie/Beelzebub honeypots" }
+  advanced: { rank: 3, local_ram_gb: [8, 12], summary: "+ Velociraptor DFIR + Zeek + AI-detection rules/SOAR" }
+
+# kind: container | vm | service   (service = runs inside another node / compose)
+# gcp: machine type + approx on-demand USD/hr in us-central1 (estimate only,
+# verify current pricing; Windows adds a licence surcharge per vCPU).
+nodes:
+  # ---- attack: basic -------------------------------------------------------
+  - id: kali
+    tier: { attack: basic }
+    kind: container
+    subnet: attacker
+    ip: 10.10.10.10
+    ram_gb: 2
+    vcpu: 2
+    gcp: { machine: e2-standard-2, usd_hr: 0.067, spot_ok: true }
+    roles: [attacker]
+    access: { ssh: 22, vnc: 5901 }
+    description: "Kali: nmap, nuclei, sqlmap, ffuf, metasploit, impacket, netexec"
+  - id: metasploitable
+    tier: { attack: basic }
+    kind: container
+    subnet: linux-targets
+    ip: 10.10.20.10
+    ram_gb: 1
+    vcpu: 1
+    gcp: { machine: e2-medium, usd_hr: 0.034, spot_ok: true }
+    roles: [linux-target, vulhub]
+    access: { http: 80, smb: 445, ssh: 22 }
+    description: "DVWA + Juice Shop + exposed SMB/SSH/DB (Vulhub-style)"
+  - id: guacamole
+    tier: { attack: basic }
+    kind: service
+    subnet: soc-monitoring
+    ip: 10.10.50.40
+    ram_gb: 1
+    vcpu: 1
+    gcp: { machine: e2-medium, usd_hr: 0.034, spot_ok: true }
+    roles: [browser-access]
+    access: { http: 8080 }
+    description: "Apache Guacamole: browser RDP/VNC/SSH, bound to localhost/IAP only"
+
+  # ---- attack: medium ------------------------------------------------------
+  - id: ubuntu-vuln
+    tier: { attack: medium }
+    kind: container
+    subnet: linux-targets
+    ip: 10.10.20.20
+    ram_gb: 2
+    vcpu: 2
+    gcp: { machine: e2-standard-2, usd_hr: 0.067, spot_ok: true }
+    roles: [vuln-ubuntu]
+    access: { ssh: 22, http: 8080 }
+    description: "Privesc paths: SUID, sudo/cron misconfig, docker.sock, crAPI"
+  - id: ws01
+    tier: { attack: medium }
+    kind: vm
+    os: windows-10-11-eval
+    subnet: ad-windows
+    ip: 10.10.30.10
+    ram_gb: 4
+    vcpu: 2
+    disk_gb: 60
+    gcp: { machine: n2-standard-2, usd_hr: 0.097, spot_ok: false, windows: true }
+    roles: [windows-common, domain-join]
+    access: { rdp: 3389, winrm: 5986, smb: 445 }
+    description: "Windows workstation: SMB/RDP misconfig, unquoted paths, weak creds"
+
+  # ---- attack: high --------------------------------------------------------
+  - id: dc01
+    tier: { attack: high }
+    kind: vm
+    os: windows-server-2022-eval
+    subnet: ad-windows
+    ip: 10.10.30.5
+    ram_gb: 4
+    vcpu: 2
+    disk_gb: 80
+    gcp: { machine: n2-standard-2, usd_hr: 0.097, spot_ok: false, windows: true }
+    roles: [ad-dc, adcs-vuln]
+    access: { rdp: 3389, winrm: 5986, ldap: 389, kerberos: 88 }
+    description: "corp.local DC: ADCS ESC1/ESC8, Kerberoast, AS-REP, unconstrained delegation"
+  - id: caldera
+    tier: { attack: high }
+    kind: service
+    subnet: attacker
+    ip: 10.10.10.20
+    ram_gb: 1
+    vcpu: 1
+    gcp: { machine: e2-medium, usd_hr: 0.034, spot_ok: true }
+    roles: [caldera]
+    access: { http: 8888 }
+    description: "MITRE Caldera adversary emulation"
+  - id: sliver
+    tier: { attack: high }
+    kind: service
+    subnet: attacker
+    ip: 10.10.10.21
+    ram_gb: 1
+    vcpu: 1
+    gcp: { machine: e2-medium, usd_hr: 0.034, spot_ok: true }
+    roles: [sliver]
+    access: { mtls: 8889 }
+    description: "Sliver C2 (lab only, isolated network)"
+
+  # ---- attack: complete ----------------------------------------------------
+  - id: srv01
+    tier: { attack: complete }
+    kind: vm
+    os: windows-server-2022-eval
+    subnet: ad-windows
+    ip: 10.10.30.20
+    ram_gb: 4
+    vcpu: 2
+    disk_gb: 80
+    gcp: { machine: n2-standard-2, usd_hr: 0.097, spot_ok: false, windows: true }
+    roles: [domain-join, srv01-iis-mssql]
+    access: { rdp: 3389, http: 80, mssql: 1433 }
+    description: "IIS + MSSQL linked servers, xp_cmdshell, ACL misconfig"
+  - id: ai-range
+    tier: { attack: complete }
+    kind: container
+    subnet: ai-targets
+    ip: 10.10.40.10
+    ram_gb: 2
+    vcpu: 2
+    gcp: { machine: e2-standard-2, usd_hr: 0.067, spot_ok: true }
+    roles: [ai-range]
+    access: { http: 8000 }
+    description: "Vulnerable RAG + MCP server + multi-agent pipeline (prompt injection)"
+  - id: ollama
+    tier: { attack: complete }
+    kind: service
+    subnet: ai-targets
+    ip: 10.10.40.20
+    ram_gb: 4
+    vcpu: 4
+    gcp: { machine: n2-standard-4, usd_hr: 0.194, spot_ok: true, gpu_optional: true }
+    roles: [ollama]
+    access: { http: 11434 }
+    description: "Ollama open-weights inference (Llama/Qwen/Mistral), GPU optional"
+
+  # ---- detect: basic -------------------------------------------------------
+  - id: wazuh
+    tier: { detect: basic }
+    kind: service
+    subnet: soc-monitoring
+    ip: 10.10.50.10
+    ram_gb: 4
+    vcpu: 2
+    gcp: { machine: e2-standard-2, usd_hr: 0.067, spot_ok: false }
+    roles: [wazuh-server]
+    access: { https: 443, agent: 1514 }
+    description: "Wazuh manager + indexer + dashboard (single node)"
+  - id: suricata
+    tier: { detect: basic }
+    kind: service
+    subnet: soc-monitoring
+    ip: 10.10.50.20
+    ram_gb: 1
+    vcpu: 1
+    gcp: { machine: e2-medium, usd_hr: 0.034, spot_ok: true }
+    roles: [suricata]
+    access: {}
+    description: "Suricata IDS, alert mode on lab switch/VPC mirror"
+
+  # ---- detect: medium ------------------------------------------------------
+  - id: cowrie
+    tier: { detect: medium }
+    kind: service
+    subnet: linux-targets
+    ip: 10.10.20.30
+    ram_gb: 0.5
+    vcpu: 1
+    gcp: { machine: e2-small, usd_hr: 0.017, spot_ok: true }
+    roles: [honeypot]
+    access: { ssh: 2222, telnet: 2223 }
+    description: "Cowrie SSH/Telnet honeypot (+ Beelzebub LLM honeypot)"
+  # sysmon/auditd/advanced-auditing are agent roles on existing nodes, not nodes.
+
+  # ---- detect: advanced ----------------------------------------------------
+  - id: velociraptor
+    tier: { detect: advanced }
+    kind: service
+    subnet: soc-monitoring
+    ip: 10.10.50.30
+    ram_gb: 2
+    vcpu: 2
+    gcp: { machine: e2-standard-2, usd_hr: 0.067, spot_ok: false }
+    roles: [velociraptor]
+    access: { https: 8889 }
+    description: "Velociraptor DFIR server + agents"
+  - id: zeek
+    tier: { detect: advanced }
+    kind: service
+    subnet: soc-monitoring
+    ip: 10.10.50.21
+    ram_gb: 1
+    vcpu: 1
+    gcp: { machine: e2-medium, usd_hr: 0.034, spot_ok: true }
+    roles: [zeek]
+    access: {}
+    description: "Zeek protocol telemetry -> Wazuh"
+
+agent_roles_by_detect_tier:
+  basic: [wazuh-agent]
+  medium: [wazuh-agent, sysmon, auditd, windows-advanced-auditing]
+  advanced: [wazuh-agent, sysmon, auditd, windows-advanced-auditing, velociraptor-agent]
+
+gcp:
+  region_default: us-central1
+  zone_default: us-central1-a
+  auto_shutdown_hours_default: 4
+  spot_discount_estimate: 0.65   # fraction saved, estimate only
+  windows_licence_usd_per_vcpu_hr: 0.046
+
+local:
+  webui_port: 8080
+  guacamole_port: 8081
+  bind: 127.0.0.1

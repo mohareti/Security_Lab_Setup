@@ -1,0 +1,4 @@
+---
+ad_vuln_kerberoast: true
+ad_vuln_asrep: true
+ad_vuln_unconstrained_delegation: true

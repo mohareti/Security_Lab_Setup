@@ -1,0 +1,16 @@
+id: lsass-dump
+name: "Lsass Dump"
+mitre_techniques: [T1003.001]
+target: "ws01 10.10.30.10"
+prerequisites: {attack_tier: high, detect_tier: medium}
+steps:
+  - {type: atomic, ref: "T1003.001", command: "Invoke-AtomicTest T1003.001 -TestNumbers 1,2 (procdump/comsvcs)"}
+  - {type: caldera, ref: "credential-access", command: "Caldera ability: dump LSASS via mimikatz (lab only)"}
+expected_telemetry:
+  - "Sysmon EID 10 ProcessAccess lsass GrantedAccess 0x1010/0x1410"
+  - "Wazuh placeholder 100003 LSASS access"
+  - "Velociraptor Windows.Sysinternals.Autoruns / memory hunt"
+cleanup:
+  - "Remove artifacts/implants created; rotate lab creds if dumped"
+  - "labctl reset --node <target> if state polluted"
+safety: "Isolated lab only. Runner dry-run by default; --execute requires LAB_CONFIRM=1."

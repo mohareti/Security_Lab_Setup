@@ -1,0 +1,9 @@
+# Greenbone/OpenVAS — lab subnet only, loopback UI. Heavy: first feed sync is slow.
+services:
+  openvas:
+    image: immauss/openvas:latest
+    profiles: ["detect-medium", "detect-advanced"]
+    ports: ["127.0.0.1:9392:9392"]
+    environment: { PASSWORD: "${OPENVAS_PASSWORD:-change-me}" }
+    volumes: ["openvas-data:/data"]
+volumes: { openvas-data: {} }

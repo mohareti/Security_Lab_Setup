@@ -1,0 +1,29 @@
+# Copy to terraform.tfvars (git-ignored) and edit. No secrets belong in this file:
+# pass the Tailscale key, if used, via TF_VAR_tailscale_auth_key instead.
+
+project_id = "REPLACE-ME-lab-project"
+region     = "us-central1"
+zone       = "us-central1-a"
+lab_name   = "cyber-range"
+
+# Start small, then re-apply with a higher tier to grow additively --
+# existing nodes are kept, only the new tier's nodes are created.
+attack_tier = "basic" # basic | medium | high | complete
+detect_tier = "none"  # none | basic | medium | advanced
+
+gpu        = false # complete tier only; needs L4 quota in the zone
+spot_linux = true  # Spot for eligible Linux nodes; Windows/Wazuh stay on-demand
+
+enable_tailscale_bastion = false
+# tailscale_auth_key: do NOT put here -- export TF_VAR_tailscale_auth_key
+
+auto_shutdown_enabled = true
+auto_stop_cron        = "0 23 * * *" # 23:00 nightly stop, no auto-start
+schedule_time_zone    = "America/Chicago"
+
+ansible_repo_url = "" # e.g. "https://github.com/you/Security_Lab_Setup.git"
+
+labels = {
+  owner   = "lab"
+  purpose = "cyber-range"
+}

@@ -1,0 +1,5 @@
+name: ad-light
+attack_tier: high
+detect_tier: medium
+env: local
+description: GOAD-Light-inspired single-domain AD (dc01+ws01) + Kali + Sysmon/Wazuh.

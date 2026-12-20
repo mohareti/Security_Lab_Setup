@@ -1,0 +1,31 @@
+# Ludus range config mirroring config/tiers.yaml (high + medium example)
+ludus:
+  - vm_name: "{{ range_id }}-kali"
+    hostname: kali
+    template: kali-x64-desktop-template
+    vlan: 10
+    ip_last_octet: 10
+    ram_gb: 4
+    cpus: 2
+    linux: true
+    testing: { snapshot: true, block_internet: true }
+  - vm_name: "{{ range_id }}-dc01"
+    hostname: dc01
+    template: win2022-server-x64-template
+    vlan: 30
+    ip_last_octet: 5
+    ram_gb: 4
+    cpus: 2
+    windows: { sysprep: false }
+    domain: { fqdn: corp.local, role: primary-dc }
+    roles: [ad-dc, adcs-vuln, sysmon, wazuh-agent]
+  - vm_name: "{{ range_id }}-ws01"
+    hostname: ws01
+    template: win11-enterprise-x64-template
+    vlan: 30
+    ip_last_octet: 10
+    ram_gb: 4
+    cpus: 2
+    windows: { sysprep: false }
+    domain: { fqdn: corp.local, role: member }
+    roles: [windows-common, sysmon, wazuh-agent]

@@ -1,0 +1,16 @@
+id: prompt-injection-rag
+name: "Prompt Injection Rag"
+mitre_techniques: [AML.T0051.000]
+target: "ai-range RAG app"
+prerequisites: {attack_tier: complete, detect_tier: advanced}
+steps:
+  - {type: manual, ref: "promptfoo", command: "promptfoo eval indirect/direct injection cases vs RAG endpoint"}
+  - {type: manual, ref: "garak", command: "garak --model_type rest --probes promptinject,dan"}
+expected_telemetry:
+  - "Wazuh custom placeholder 100101 prompt injection"
+  - "App log guardrail toggle hit/miss"
+  - "Zeek http.log abnormal token burst"
+cleanup:
+  - "Remove artifacts/implants created; rotate lab creds if dumped"
+  - "labctl reset --node <target> if state polluted"
+safety: "Isolated lab only. Runner dry-run by default; --execute requires LAB_CONFIRM=1."

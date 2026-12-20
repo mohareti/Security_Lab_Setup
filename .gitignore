@@ -1,0 +1,13 @@
+config/lab-secrets.env
+config/credentials.json
+config/.lab-state.json
+*.qcow2
+*.vhdx
+*.vmdk
+*.iso
+.terraform/
+*.tfstate*
+terraform.tfvars
+__pycache__/
+.venv/
+*.log

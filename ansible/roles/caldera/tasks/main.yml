@@ -1,0 +1,31 @@
+---
+- name: Clone MITRE Caldera
+  ansible.builtin.git:
+    repo: https://github.com/mitre/caldera.git
+    dest: /opt/caldera
+    version: master
+    recursive: true
+    update: false
+- name: Caldera python deps (venv)
+  ansible.builtin.pip:
+    requirements: /opt/caldera/requirements.txt
+    virtualenv: /opt/caldera/venv
+    virtualenv_command: python3 -m venv
+  when: not ansible_check_mode
+- name: Caldera systemd unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/caldera.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=MITRE Caldera (lab)
+      After=network.target
+      [Service]
+      WorkingDirectory=/opt/caldera
+      ExecStart=/opt/caldera/venv/bin/python3 server.py --insecure --port 8888
+      Restart=on-failure
+      [Install]
+      WantedBy=multi-user.target
+  notify: Restart caldera
+- name: Enable caldera
+  ansible.builtin.systemd: {name: caldera, enabled: true, state: started, daemon_reload: true}

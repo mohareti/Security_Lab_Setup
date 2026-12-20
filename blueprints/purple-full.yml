@@ -1,0 +1,5 @@
+name: purple-full
+attack_tier: complete
+detect_tier: advanced
+env: gcp
+description: Full range incl. srv01, AI range, Velociraptor, Zeek, SOAR rules.

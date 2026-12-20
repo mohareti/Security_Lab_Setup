@@ -1,0 +1,39 @@
+# LAB ONLY inventory. Vuln toggles true here intentionally; never reuse in prod.
+all:
+  vars:
+    lab_vuln_enabled: true
+  children:
+    attacker:
+      hosts:
+        kali: {ansible_host: 10.10.10.10}
+    linux_targets:
+      hosts:
+        metasploitable: {ansible_host: 10.10.20.10}
+        ubuntu-vuln: {ansible_host: 10.10.20.20}
+    windows:
+      vars:
+        ansible_connection: winrm
+        ansible_port: 5986
+        ansible_winrm_transport: ntlm
+        ansible_winrm_server_cert_validation: ignore
+        ansible_user: "{{ lookup('env','LAB_WIN_ADMIN_USER') | default('Administrator', true) }}"
+        ansible_password: "{{ lookup('env','LAB_WIN_ADMIN_PASSWORD') }}"
+      hosts:
+        ws01: {ansible_host: 10.10.30.10}
+        srv01: {ansible_host: 10.10.30.20}
+    ad:
+      vars:
+        ansible_connection: winrm
+        ansible_port: 5986
+        ansible_winrm_transport: ntlm
+        ansible_winrm_server_cert_validation: ignore
+        ansible_user: "{{ lookup('env','LAB_WIN_ADMIN_USER') | default('Administrator', true) }}"
+        ansible_password: "{{ lookup('env','LAB_WIN_ADMIN_PASSWORD') }}"
+      hosts:
+        dc01: {ansible_host: 10.10.30.5}
+    ai:
+      hosts:
+        ai-range: {ansible_host: 10.10.40.10}
+    soc:
+      hosts:
+        wazuh: {ansible_host: 10.10.50.10}

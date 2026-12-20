@@ -1,0 +1,38 @@
+---
+- name: Install IIS
+  ansible.windows.win_feature:
+    name: [Web-Server, Web-Asp-Net45, Web-Mgmt-Console]
+    state: present
+    include_management_tools: true
+- name: Lab web root page
+  ansible.windows.win_copy:
+    dest: 'C:\inetpub\wwwroot\index.html'
+    content: "<h1>srv01 corp.local lab</h1>"
+- name: Check MSSQL service (installed via golden image / media; not downloaded here)
+  ansible.windows.win_service_info: {name: MSSQLSERVER}
+  register: mssql
+- name: Enable xp_cmdshell (LAB-VULN toggle)
+  ansible.windows.win_shell: |
+    sqlcmd -S localhost -E -Q "EXEC sp_configure 'show advanced options',1; RECONFIGURE; EXEC sp_configure 'xp_cmdshell',1; RECONFIGURE;"
+    Write-Output changed
+  register: xp
+  changed_when: "'changed' in xp.stdout"
+  when:
+    - srv_vuln_xp_cmdshell | bool
+    - mssql.exists | default(false)
+- name: Linked server placeholder (LAB-VULN toggle, self-link demo)
+  ansible.windows.win_shell: |
+    sqlcmd -S localhost -E -Q "IF NOT EXISTS (SELECT 1 FROM sys.servers WHERE name='LABLINK') EXEC sp_addlinkedserver 'LABLINK', N'SQL Server';"
+    Write-Output done
+  changed_when: false
+  when:
+    - srv_vuln_linked_server | bool
+    - mssql.exists | default(false)
+- name: Misconfigured ACL demo dir (LAB-VULN)
+  ansible.windows.win_acl:
+    path: 'C:\LabShare'
+    user: Everyone
+    rights: FullControl
+    type: allow
+    state: present
+  when: lab_vuln_enabled | bool

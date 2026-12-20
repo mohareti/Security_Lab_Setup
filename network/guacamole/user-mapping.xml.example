@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Guacamole file-auth alternative to the Postgres/API setup.
+     Copy to user-mapping.xml, replace change-me values from
+     config/lab-secrets.env, mount into the guacamole container.
+     NEVER commit the filled-in copy. LAB ONLY. -->
+<user-mapping>
+  <authorize username="labadmin" password="change-me">
+    <connection name="kali (SSH)">
+      <protocol>ssh</protocol>
+      <param name="hostname">10.10.10.10</param>
+      <param name="port">22</param>
+      <param name="username">kali</param>
+      <param name="password">change-me</param>
+    </connection>
+    <connection name="kali (VNC)">
+      <protocol>vnc</protocol>
+      <param name="hostname">10.10.10.10</param>
+      <param name="port">5900</param>
+      <param name="password">change-me</param>
+    </connection>
+    <connection name="ubuntu-vuln (SSH)">
+      <protocol>ssh</protocol>
+      <param name="hostname">10.10.20.20</param>
+      <param name="port">22</param>
+      <param name="username">labuser</param>
+      <param name="password">change-me</param>
+    </connection>
+    <connection name="ws01 (RDP)">
+      <protocol>rdp</protocol>
+      <param name="hostname">10.10.30.10</param>
+      <param name="port">3389</param>
+      <param name="username">CORP\labadmin</param>
+      <param name="password">change-me</param>
+      <param name="ignore-cert">true</param>
+    </connection>
+    <connection name="dc01 (RDP)">
+      <protocol>rdp</protocol>
+      <param name="hostname">10.10.30.5</param>
+      <param name="port">3389</param>
+      <param name="username">CORP\Administrator</param>
+      <param name="password">change-me</param>
+      <param name="ignore-cert">true</param>
+    </connection>
+    <connection name="srv01 (RDP)">
+      <protocol>rdp</protocol>
+      <param name="hostname">10.10.30.20</param>
+      <param name="port">3389</param>
+      <param name="username">CORP\labadmin</param>
+      <param name="password">change-me</param>
+      <param name="ignore-cert">true</param>
+    </connection>
+  </authorize>
+</user-mapping>

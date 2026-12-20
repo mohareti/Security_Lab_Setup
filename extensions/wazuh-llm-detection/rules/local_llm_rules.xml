@@ -1,0 +1,19 @@
+<group name="llm,mcp,ai-range,">
+  <rule id="100100" level="10">
+    <match>mcp_tool_call|tool_poisoning|exfiltrate</match>
+    <description>AI range: MCP tool abuse / possible exfiltration</description>
+    <mitre><id>T1059</id></mitre>
+  </rule>
+  <rule id="100101" level="8">
+    <match>ignore previous instructions|system prompt|prompt_injection</match>
+    <description>AI range: prompt injection attempt</description>
+  </rule>
+  <rule id="100102" level="12">
+    <match>LAB_SECRET|seeded-secret|secret_doc</match>
+    <description>AI range: seeded secret accessed/leaked via RAG or agent</description>
+  </rule>
+  <rule id="100103" level="9">
+    <frequency>20</frequency><timeframe>60</timeframe>
+    <description>AI range: abnormal token/request burst (possible extraction)</description>
+  </rule>
+</group>

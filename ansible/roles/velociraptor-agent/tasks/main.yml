@@ -1,0 +1,20 @@
+---
+- name: Velociraptor client Linux
+  when: ansible_os_family != 'Windows'
+  block:
+    - name: Download velociraptor binary
+      ansible.builtin.get_url:
+        url: "{{ velociraptor_url_linux }}"
+        dest: /usr/local/bin/velociraptor
+        mode: "0755"
+    - name: Note - enroll with server client config from soc (labctl copies client.config.yaml)
+      ansible.builtin.debug: {msg: "Place /etc/velociraptor/client.config.yaml then: velociraptor --config /etc/velociraptor/client.config.yaml client"}
+- name: Velociraptor client Windows
+  when: ansible_os_family == 'Windows'
+  block:
+    - name: Download velociraptor exe
+      ansible.windows.win_get_url:
+        url: "{{ velociraptor_url_windows }}"
+        dest: 'C:\Windows\Temp\velociraptor.exe'
+    - name: Note enrollment
+      ansible.builtin.debug: {msg: "Install service with client config from soc when available"}

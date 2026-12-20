@@ -1,0 +1,12 @@
+---
+- name: Detect advanced - Zeek on soc
+  hosts: soc
+  become: true
+  roles: [zeek]
+- name: Detect advanced - Velociraptor agents linux
+  hosts: linux_targets:ai
+  become: true
+  roles: [velociraptor-agent]
+- name: Detect advanced - Velociraptor agents windows
+  hosts: windows:ad
+  roles: [velociraptor-agent]

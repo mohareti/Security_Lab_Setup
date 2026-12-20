@@ -1,0 +1,3 @@
+---
+srv_vuln_xp_cmdshell: true
+srv_vuln_linked_server: true

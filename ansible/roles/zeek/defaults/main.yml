@@ -1,0 +1,3 @@
+---
+zeek_package: zeek
+zeek_interface: eth0

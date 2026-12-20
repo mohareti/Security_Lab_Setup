@@ -1,0 +1,17 @@
+---
+- name: Install Zeek (distro pkg; pin via zeek_package var)
+  ansible.builtin.apt: {name: "{{ zeek_package }}", state: present, update_cache: true}
+- name: Zeek local config - JSON logs + conn/dns/http/ssl
+  ansible.builtin.copy:
+    dest: /opt/zeek/share/zeek/site/local.zeek
+    mode: "0644"
+    content: |
+      @load base/protocols/conn
+      @load base/protocols/dns
+      @load base/protocols/http
+      @load base/protocols/ssl
+      @load policy/tuning/json-logs
+  notify: Restart zeek
+- name: Enable zeek service if present
+  ansible.builtin.systemd: {name: zeek, enabled: true, state: started}
+  failed_when: false

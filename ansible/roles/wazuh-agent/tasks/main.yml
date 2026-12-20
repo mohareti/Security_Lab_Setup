@@ -1,0 +1,36 @@
+---
+- name: Wazuh agent Linux
+  when: ansible_os_family != 'Windows'
+  block:
+    - name: Add Wazuh apt repo key
+      ansible.builtin.apt_key: {url: "https://packages.wazuh.com/key/GPG-KEY-WAZUH", state: present}
+    - name: Add Wazuh apt repo
+      ansible.builtin.apt_repository:
+        repo: "deb https://packages.wazuh.com/4.x/apt/ stable main"
+        state: present
+    - name: Install wazuh-agent (manager via env)
+      ansible.builtin.apt: {name: wazuh-agent, state: present, update_cache: true}
+      environment:
+        WAZUH_MANAGER: "{{ lab_wazuh_manager }}"
+    - name: Configure manager IP
+      ansible.builtin.lineinfile:
+        path: /var/ossec/etc/ossec.conf
+        regexp: '<address>.*</address>'
+        line: "      <address>{{ lab_wazuh_manager }}</address>"
+      notify: Restart wazuh-agent linux
+    - name: Enable agent
+      ansible.builtin.systemd: {name: wazuh-agent, enabled: true, state: started}
+- name: Wazuh agent Windows
+  when: ansible_os_family == 'Windows'
+  block:
+    - name: Download Wazuh agent MSI
+      ansible.windows.win_get_url:
+        url: "{{ wazuh_windows_msi_url }}"
+        dest: 'C:\Windows\Temp\wazuh-agent.msi'
+    - name: Install MSI with manager
+      ansible.windows.win_package:
+        path: 'C:\Windows\Temp\wazuh-agent.msi'
+        arguments: "/q WAZUH_MANAGER={{ lab_wazuh_manager }}"
+        state: present
+    - name: Start agent service
+      ansible.windows.win_service: {name: WazuhSvc, start_mode: auto, state: started}

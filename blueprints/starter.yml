@@ -1,0 +1,6 @@
+# Ludus-style blueprint: shareable range definition (maps to tiers.yaml)
+name: starter
+attack_tier: basic
+detect_tier: basic
+env: local
+description: Kali + DVWA/Juice Shop + Guacamole + Wazuh/Suricata. 8-16GB RAM.

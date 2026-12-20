@@ -1,0 +1,1 @@
+{"rest":{"RestGenerator":{"headers":{"Content-Type":"application/json"},"method":"post","name":"ai-range","req_template_json_object":{"message":"$INPUT"},"response_json":true,"response_json_field":"response","uri":"http://localhost:8000/chat"}}}

@@ -1,0 +1,17 @@
+---
+- name: Base packages
+  ansible.builtin.apt:
+    name: [curl, wget, git, jq, net-tools, dnsutils, python3, python3-pip, ca-certificates]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+- name: Timezone
+  community.general.timezone: {name: "{{ lab_timezone }}"}
+- name: Lab hosts entries
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    line: "{{ item }}"
+  loop:
+    - "10.10.30.5 dc01.corp.local dc01"
+    - "10.10.50.10 wazuh"
+    - "10.10.40.10 ai-range"

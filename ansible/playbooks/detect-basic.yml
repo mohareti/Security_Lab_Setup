@@ -1,0 +1,8 @@
+---
+- name: Detect basic - Wazuh agents linux
+  hosts: attacker:linux_targets:ai
+  become: true
+  roles: [wazuh-agent]
+- name: Detect basic - Wazuh agents windows
+  hosts: windows:ad
+  roles: [wazuh-agent]

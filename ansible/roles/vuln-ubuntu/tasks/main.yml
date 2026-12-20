@@ -1,0 +1,54 @@
+---
+# LAB-VULN: intentional privesc paths, gated by lab_vuln_enabled
+- name: Install docker + compose plugin
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose-v2, cron, sudo]
+    state: present
+    update_cache: true
+- name: Enable docker/cron
+  ansible.builtin.systemd: {name: "{{ item }}", enabled: true, state: started}
+  loop: [docker, cron]
+- name: Weak lab user
+  ansible.builtin.user: {name: labuser, shell: /bin/bash, groups: [docker], append: true}
+  when: lab_vuln_enabled | bool
+- name: SUID copy of find (privesc)
+  ansible.builtin.copy: {src: /usr/bin/find, dest: /usr/local/bin/find-suid, remote_src: true, mode: "4755", owner: root}
+  when: lab_vuln_enabled | bool
+- name: Misconfigured sudo (vim/less)
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/lab-vuln
+    content: "labuser ALL=(root) NOPASSWD: /usr/bin/vim, /usr/bin/less, /usr/bin/find\n"
+    mode: "0440"
+    validate: "visudo -cf %s"
+  when: lab_vuln_enabled | bool
+- name: Writable cron script run as root
+  ansible.builtin.copy:
+    dest: /opt/lab-backup.sh
+    content: "#!/bin/bash\n# lab-vuln: world-writable, run by root cron\necho backup >> /var/log/lab-backup.log\n"
+    mode: "0777"
+  when: lab_vuln_enabled | bool
+- name: Root cron for lab-backup
+  ansible.builtin.cron: {name: lab-backup, minute: "*/5", job: /opt/lab-backup.sh, user: root}
+  when: lab_vuln_enabled | bool
+- name: Docker socket group note (labuser in docker = root equiv)
+  ansible.builtin.debug: {msg: "labuser in docker group; socket /var/run/docker.sock"}
+- name: crAPI compose dir
+  ansible.builtin.file: {path: /opt/crapi, state: directory, mode: "0755"}
+- name: crAPI docker-compose
+  ansible.builtin.copy:
+    dest: /opt/crapi/docker-compose.yml
+    mode: "0644"
+    content: |
+      services:
+        crapi-web:
+          image: crapi/crapi-web:latest
+          ports: ["8888:80"]
+          restart: unless-stopped
+        crapi-identity:
+          image: crapi/crapi-identity:latest
+          restart: unless-stopped
+- name: Start crAPI (check-mode safe)
+  ansible.builtin.command: docker compose -f /opt/crapi/docker-compose.yml up -d
+  register: crapi_up
+  changed_when: "'Started' in crapi_up.stderr or 'Created' in crapi_up.stderr"
+  when: not ansible_check_mode

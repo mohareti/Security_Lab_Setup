@@ -1,0 +1,5 @@
+---
+- name: Basic tier - attacker + linux target
+  hosts: attacker:linux_targets
+  become: true
+  roles: [common-linux]

@@ -1,0 +1,11 @@
+---
+- name: High - DC promotion + AD vulns
+  hosts: dc01
+  roles: [windows-common, ad-dc, adcs-vuln]
+- name: High - domain join ws01
+  hosts: ws01
+  roles: [domain-join]
+- name: High - Caldera + Sliver on kali
+  hosts: kali
+  become: true
+  roles: [caldera, sliver]

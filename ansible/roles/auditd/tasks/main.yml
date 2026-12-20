@@ -1,0 +1,16 @@
+---
+- name: Install auditd
+  ansible.builtin.apt: {name: auditd, state: present, update_cache: true}
+- name: Audit rules
+  ansible.builtin.copy:
+    dest: /etc/audit/rules.d/lab.rules
+    mode: "0640"
+    content: |
+      -w /etc/passwd -p wa -k identity
+      -w /etc/shadow -p wa -k identity
+      -w /etc/sudoers -p wa -k sudo
+      -a always,exit -F arch=b64 -S execve -k exec
+      -w /var/run/docker.sock -p rwa -k docker
+  notify: Restart auditd
+- name: Enable auditd
+  ansible.builtin.systemd: {name: auditd, enabled: true, state: started}

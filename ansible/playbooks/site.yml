@@ -1,0 +1,8 @@
+---
+- import_playbook: basic.yml
+- import_playbook: medium.yml
+- import_playbook: high.yml
+- import_playbook: complete.yml
+- import_playbook: detect-basic.yml
+- import_playbook: detect-medium.yml
+- import_playbook: detect-advanced.yml

@@ -1,0 +1,19 @@
+---
+# Passwords ONLY from environment (lab-secrets.env sourced by labctl). Never hardcode.
+lab_domain: corp.local
+lab_domain_netbios: CORP
+lab_dc_ip: 10.10.30.5
+lab_wazuh_manager: 10.10.50.10
+lab_admin_password: "{{ lookup('env','LAB_ADMIN_PASSWORD') }}"
+lab_win_admin_password: "{{ lookup('env','LAB_WIN_ADMIN_PASSWORD') }}"
+lab_domain_admin_password: "{{ lookup('env','LAB_DOMAIN_ADMIN_PASSWORD') }}"
+lab_dsrm_password: "{{ lookup('env','LAB_DSRM_PASSWORD') }}"
+lab_svc_sql_password: "{{ lookup('env','LAB_SVC_SQL_PASSWORD') | default('LabOnly!ChangeMe1', true) }}"
+lab_user_password: "{{ lookup('env','LAB_USER_PASSWORD') | default('LabOnly!ChangeMe1', true) }}"
+# Intentionally weak / wordlist-discoverable LAB users (documented vuln)
+lab_weak_users:
+  - {name: jdoe, password: "Password123!"}
+  - {name: asrep.user, password: "Summer2024!"}
+  - {name: svc-sql, password: "{{ lab_svc_sql_password }}"}
+lab_vuln_enabled: true
+lab_timezone: UTC

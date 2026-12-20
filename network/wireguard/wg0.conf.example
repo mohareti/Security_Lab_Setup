@@ -1,0 +1,38 @@
+# WireGuard gateway peer config EXAMPLE — replace all keys (wg genkey).
+# LAB ONLY. The gateway is 10.10.0.1 and routes the whole 10.10.0.0/16.
+#
+# Topology per OS:
+#  - Linux: run the gateway container on the host (docker-compose.yml here),
+#    attach it to the five lab Docker networks, and add a host route /
+#    libvirt bridge peer so VMs on the host-only switch reach 10.10.0.0/16
+#    via 10.10.0.1. Set each Windows VM's default gateway to 10.10.30.1.
+#  - Windows: Docker Desktop (WSL2 utility VM) and Hyper-V are separate.
+#    Run the gateway as a tiny Linux VM on the Hyper-V internal switch
+#    (10.10.30.1) peered over WireGuard to a peer inside Docker Desktop;
+#    or run WireGuard on the Windows host itself and route both sides
+#    through it. Do NOT bridge the lab switch to the physical LAN.
+#  - macOS (Intel/ARM64): same pattern with UTM/VMware Fusion host-only
+#    networking; gateway VM on the host-only switch, WireGuard peer into
+#    Docker Desktop. Keep the host-only switch isolated from Wi-Fi/LAN.
+
+[Interface]
+# Gateway itself
+Address = 10.10.0.1/16
+ListenPort = 51820
+PrivateKey = CHANGE_ME_GATEWAY_PRIVATE_KEY
+# Forward between peers, but never NAT lab traffic out to the internet:
+PostUp = iptables -A FORWARD -i %i -o %i -j ACCEPT
+PostDown = iptables -D FORWARD -i %i -o %i -j ACCEPT
+
+[Peer]
+# docker-side: peer inside the Docker host/utility VM
+PublicKey = CHANGE_ME_DOCKER_SIDE_PUBLIC_KEY
+AllowedIPs = 10.10.10.0/24, 10.10.20.0/24, 10.10.40.0/24, 10.10.50.0/24
+PersistentKeepalive = 25
+
+[Peer]
+# hypervisor-side: peer on the VM host-only/internal switch
+# (ws01 10.10.30.10, dc01 10.10.30.5, srv01 10.10.30.20 live behind it)
+PublicKey = CHANGE_ME_HYPERVISOR_SIDE_PUBLIC_KEY
+AllowedIPs = 10.10.30.0/24
+PersistentKeepalive = 25

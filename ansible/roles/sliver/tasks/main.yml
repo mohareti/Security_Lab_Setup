@@ -1,0 +1,10 @@
+---
+- name: Install Sliver C2 (lab attacker node only)
+  ansible.builtin.get_url:
+    url: "{{ sliver_url }}"
+    dest: /usr/local/bin/sliver-server
+    mode: "0755"
+- name: Sliver data dir
+  ansible.builtin.file: {path: /root/.sliver, state: directory, mode: "0700"}
+- name: Note - generate operator config / implants via labctl simulate
+  ansible.builtin.debug: {msg: "Run sliver-server manually in lab; do not expose listener publicly"}
