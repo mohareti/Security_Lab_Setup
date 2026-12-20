@@ -34,12 +34,12 @@ output "nodes" {
 
 output "estimated_hourly_cost_usd" {
   description = "Rough compute-only estimate for the selected tiers (Spot-adjusted; excludes disks, NAT, egress). Check the plan and GCP pricing before applying."
-  value       = round(local.estimated_hourly_cost_usd * 1000) / 1000
+  value       = floor(local.estimated_hourly_cost_usd * 1000 + 0.5) / 1000
 }
 
 output "estimated_monthly_cost_usd_if_left_running" {
   description = "estimated_hourly_cost_usd x 730h -- the number that should scare you into using pause/destroy and the auto-shutdown schedule."
-  value       = round(local.estimated_hourly_cost_usd * 730 * 100) / 100
+  value       = floor(local.estimated_hourly_cost_usd * 730 * 100 + 0.5) / 100
 }
 
 output "iap_access" {
