@@ -16,7 +16,13 @@
 ## Known gaps (honest)
 - No Docker/Terraform/Packer/Ansible in build VM: compose config, tofu
   validate, packer validate, ansible syntax-check not yet run anywhere.
-- Image tags velociraptor/beelzebub/sliver not pull-verified; Caldera is
+- Image names corrected 2026-12-20 against upstream: Velociraptor ->
+  ghcr.io/velocidex/velociraptor-server (official, 0.77+; env renamed to
+  VELOCIRAPTOR_INITIAL_ADMIN_PASSWORD, volumes /datastore + /etc/velociraptor),
+  Beelzebub -> m4r10/beelzebub (official; still needs a configurations/ tree
+  mounted for real services), Sliver -> local build stub from the upstream
+  release binary (no official image found; amd64 only). None pull/boot
+  tested yet — no Docker in the build VM. Caldera is
   a local build; Wazuh 4.9.2 single-node needs first boot test + vm.max_map_count.
 - GCP ws01 = Server 2022 (no desktop eval image); Suricata/Zeek in GCP
   need packet mirroring/host shipping.

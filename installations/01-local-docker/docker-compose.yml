@@ -164,7 +164,10 @@ services:
       start_period: 60s
 
   sliver:
-    image: ghcr.io/bishopfox/sliver:latest
+    # BishopFox publishes release binaries, no official container image
+    # found 2026-12-20 — local build stub (see ./sliver/Dockerfile).
+    build: ./sliver
+    image: lab/sliver:latest
     container_name: lab-sliver
     hostname: sliver
     profiles: [attack-high, attack-complete]
@@ -302,13 +305,14 @@ services:
     # SSH/Telnet honeypot ports stay inside the lab network only.
 
   beelzebub:
-    image: mariocandela/beelzebub:latest
+    image: m4r10/beelzebub:latest
     container_name: lab-beelzebub
     hostname: beelzebub
     profiles: [detect-medium, detect-advanced]
     environment:
       # LLM honeypot; point at local Ollama when attack-complete is also up,
-      # otherwise it degrades to canned responses. Verify image/tag upstream.
+      # otherwise it degrades to canned responses. Needs a configurations/
+      # tree mounted for real services — see upstream beelzebub-example.
       OLLAMA_URL: "http://ollama:11434"
     networks:
       linux-targets: { ipv4_address: 10.10.20.31 }
@@ -319,15 +323,15 @@ services:
   # ---------------- detect-advanced (adds) ----------------
   velociraptor:
     <<: *lab-env
-    image: velocidex/velociraptor:latest
+    image: ghcr.io/velocidex/velociraptor-server:latest
     container_name: lab-velociraptor
     hostname: velociraptor
     profiles: [detect-advanced]
     environment:
-      VELOCIRAPTOR_ADMIN_PASSWORD: "${VELOCIRAPTOR_ADMIN_PASSWORD:-change-me}"
+      VELOCIRAPTOR_INITIAL_ADMIN_PASSWORD: "${VELOCIRAPTOR_ADMIN_PASSWORD:-change-me}"
     ports:
       - "127.0.0.1:8889:8889"   # GUI; client port 8000 stays lab-internal
-    volumes: [velociraptor-data:/velociraptor]
+    volumes: [velociraptor-data:/datastore, velociraptor-etc:/etc/velociraptor]
     networks:
       soc: { ipv4_address: 10.10.50.30 }
       linux-targets: { ipv4_address: 10.10.50.32 }
@@ -376,4 +380,5 @@ volumes:
   suricata-logs:
   cowrie-data:
   velociraptor-data:
+  velociraptor-etc:
   zeek-logs:
