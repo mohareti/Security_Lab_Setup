@@ -1,6 +1,12 @@
-# Hardening override: UI on loopback only. Verify service name after
-# upstream download (docker compose config --services); rename if needed.
+# Hardening override: UI on loopback only, on host port 9443.
+# Why not upstream's 8443: this range's Wazuh dashboard already publishes
+# 127.0.0.1:8443 (installations/01-local-docker), so PentAGI on the same
+# host as a detect tier would fail to bind. 9443 is unused in this repo.
+# !override replaces (not appends to) upstream's ports list; requires
+# Docker Compose v2.24+. Equivalent alternative: set
+# PENTAGI_LISTEN_IP=127.0.0.1 and PENTAGI_LISTEN_PORT=9443 in .env and
+# delete this file. Verify with: docker compose config | grep -A3 ports
 services:
   pentagi:
-    ports:
-      - "127.0.0.1:8443:8443"
+    ports: !override
+      - "127.0.0.1:9443:8443"

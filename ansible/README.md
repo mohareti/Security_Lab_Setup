@@ -23,4 +23,4 @@ caldera, sliver.
 Vuln toggles default true ONLY for this isolated lab inventory. Do not point at
 production, do not expose WinRM/ADCS/Sliver/Caldera publicly.
 Collections needed: ansible.windows, community.windows, community.general
-(`ansible-galaxy collection install ansible.windows community.windows community.general`).
+(`ansible-galaxy collection install -r ansible/requirements.yml`).

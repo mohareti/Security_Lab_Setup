@@ -3,11 +3,13 @@ set -euo pipefail
 python3 - <<'PY'
 import json,pathlib,py_compile,sys
 import yaml
+class Loader(yaml.SafeLoader): pass
+Loader.add_multi_constructor('!', lambda l,suffix,n: l.construct_sequence(n) if isinstance(n,yaml.SequenceNode) else None)
 bad=[]
 for p in pathlib.Path('.').rglob('*'):
     if not p.is_file() or '.git' in p.parts: continue
     try:
-        if p.suffix in ('.yml','.yaml'): yaml.safe_load(p.read_text())
+        if p.suffix in ('.yml','.yaml'): yaml.load(p.read_text(), Loader=Loader)
         elif p.suffix=='.json': json.loads(p.read_text())
         elif p.suffix=='.py': py_compile.compile(str(p),doraise=True)
     except Exception as e: bad.append((str(p),str(e)))

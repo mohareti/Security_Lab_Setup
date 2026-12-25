@@ -17,21 +17,25 @@ paired with detect tiers so Wazuh/Suricata/Zeek score what it did.
 ## Requirements (upstream)
 Docker + Compose v2, 2 vCPU, 4 GB RAM, 25 GB disk, internet for images,
 one LLM provider (OpenAI/Anthropic/Gemini/Bedrock/Ollama/DeepSeek/custom
-OpenAI-compatible). UI https://localhost:8443 (self-signed).
+OpenAI-compatible). UI https://localhost:9443 (self-signed; host port moved
+off upstream's 8443 because this range's Wazuh dashboard uses 127.0.0.1:8443
+— see docker-compose.override.yml, needs Compose v2.24+ for `!override`).
 
 ## Install (hardened, this folder)
 ```bash
 cd extensions/pentagi && ./install.sh        # downloads upstream compose/.env, generates secrets
 $EDITOR .env                                  # add ONE provider key; keep telemetry off
 docker compose up -d && docker compose ps
-# open https://127.0.0.1:8443  (change default admin password immediately)
+# open https://127.0.0.1:9443  (change default admin password immediately)
 ```
 install.sh refuses to overwrite an existing .env, chmod 600, sets
 UPDATE_CHECK_INTERVAL=0 (upstream otherwise reports version/config summary
 to update.pentagi.com) and DUCKDUCKGO_ENABLED=false by default.
 
 ## Hardening checklist (before first flow)
-- [ ] UI bound to 127.0.0.1 only (compose override); access via SSH/IAP tunnel
+- [ ] UI bound to 127.0.0.1:9443 only (compose override); access via SSH/IAP tunnel
+- [ ] Upstream also publishes pgvector on 127.0.0.1:5432 — if this host
+      already runs Postgres, set `PGVECTOR_LISTEN_PORT` in .env first
 - [ ] Default admin password changed; cookie salt + Postgres password generated
 - [ ] Docker socket risk understood: PentAGI creates worker containers.
       Prefer hardened Docker-in-Docker over TLS (DOCKER_INSIDE=true, upstream
